@@ -1,0 +1,41 @@
+'use strict';
+const assert = require('assert'); const D = require('../lib/domain'); const A = require('../lib/agent'); const S = require('../lib/sample'); const { handle } = require('../lib/handler'); const { corsHeaders } = require('../lib/cors'); const { resolveLLM, makeClient } = require('../lib/llm'); const F = require('./fake-model');
+let n = 0; const t = async (name, f) => { await f(); n++; console.log('ok  ' + name); };
+const CTX = D.prepare({}).ctx;
+const fake = script => { let i = 0; return { label: 'fake', start() {}, nudge() {}, addResults() {}, async step() { return { calls: script[Math.min(i++, script.length - 1)], usage: { input: 10, output: 5 } }; } }; };
+const call = (name, input) => ({ id: name + Math.random(), name, input });
+const env = { GEMINI_API_KEY: 'k' }, deps = () => ({ fetchImpl: F.fetchImpl(), sleep: async () => {} });
+(async () => {
+  await t('get_program gives the tests, revenue and target the code uses', () => { const r = A.runTool('get_program', {}, CTX); assert.equal(r.tests.length, 14); assert.equal(r.revenue_by_month.length, 12); assert.equal(r.ninety_day_target, 60000); assert.equal(r.tests.find(x => x.id === 'T08').rolled_out, 'never'); });
+  await t('check_ledger returns code-computed totals, rejections, flags and the figures the summary may quote', () => {
+    const o = A.runTool('check_ledger', { groups: F.groups }, CTX); assert.equal(o.totals.low_end, '$105,100'); assert.equal(o.rejected.length, 1); assert(o.flags.length >= 8); assert(o.figures.some(f => f.value === '$105,100')); assert.equal(o.unsupported_numbers_in_summary, undefined);
+    assert.deepEqual(A.runTool('check_ledger', { groups: F.groups, summary: 'It added $250,000.' }, CTX).unsupported_numbers_in_summary, ['$250,000']); });
+  await t('the agent reads, checks, submits, and the server rebuilds the ledger without the invented test', async () => {
+    const o = await A.runAgent({ ctx: CTX, client: fake([[call('get_program', {})], [call('check_ledger', { groups: F.groups })], [call('submit_ledger', { groups: F.groups, summary: F.summary, questions: ['Q one?'] })]]) });
+    assert.equal(o.result.source, 'agent'); assert.deepEqual(o.trace.map(x => x.tool), ['get_program', 'check_ledger', 'submit_ledger']); assert.equal(o.result.summary, F.summary); assert.equal(o.result.summaryNote, '');
+    assert(o.result.rejected.some(r => /T99/.test(r))); assert(!o.result.rows.some(r => r.id === 'T99')); assert.equal(D.money(o.result.low.dollars), '$105,100'); assert(o.result.questions.some(q => q.question === 'Q one?')); });
+  await t('a different grouping from the model changes the low end, but never the high end or the sum of lifts', async () => {
+    const o = await A.runAgent({ ctx: CTX, client: fake([[call('submit_ledger', { groups: [], summary: '' })]]) }); const b = D.base(CTX);
+    assert(o.result.low.dollars > b.low.dollars); assert.equal(o.result.high.dollars, b.high.dollars); assert.equal(o.result.naive.pct, b.naive.pct); assert.equal(o.result.summary, D.codeSummary(o.result)); });
+  await t('a submitted summary with an invented figure is swapped for the ledger summary', async () => { const o = await A.runAgent({ ctx: CTX, client: fake([[call('submit_ledger', { groups: S.GROUPS, summary: 'We added $1.2M and 14.9% this year.' })]]) }); assert(/\$1\.2M/.test(o.result.summaryNote)); assert.equal(o.result.summary, D.codeSummary(o.result)); });
+  await t('a model that never submits gets the result without it, with a note', async () => { const o = await A.runAgent({ ctx: CTX, client: fake([[]]), maxTurns: 3 }); assert.equal(o.result.source, 'sample'); assert.match(o.result.note, /did not finish/); });
+  await t('keys: Gemini is used first, then Groq, and no key means off', () => {
+    assert.equal(resolveLLM({}).enabled, false); assert.equal(resolveLLM({ GROQ_API_KEY: 'g' }).provider, 'groq'); assert.equal(resolveLLM({ GEMINI_API_KEY: 'x', GROQ_API_KEY: 'g' }).provider, 'gemini');
+    assert(/generativelanguage\.googleapis\.com\/v1beta\/openai$/.test(resolveLLM({ GEMINI_API_KEY: 'x' }).base)); assert.equal(resolveLLM({ GEMINI_API_KEY: 'x', GROQ_API_KEY: 'g', LLM_PROVIDER: 'groq' }).provider, 'groq'); });
+  await t('the Gemini client sends no empty parameters and fills missing tool call ids', async () => {
+    let sent; const f = async (u, o) => { sent = JSON.parse(o.body); return { ok: true, json: async () => ({ choices: [{ message: { tool_calls: [{ type: 'function', function: { name: 'get_program', arguments: '{}' } }] } }], usage: {} }) }; };
+    const c = makeClient(resolveLLM({ GEMINI_API_KEY: 'x' }), { fetchImpl: f }); c.start('s', A.TOOLS, 'go'); const x = await c.step();
+    assert.equal(sent.tools.find(tt => tt.function.name === 'get_program').function.parameters, undefined); assert(sent.tools.find(tt => tt.function.name === 'check_ledger').function.parameters); assert(x.calls[0].id); });
+  await t('handler ping reports the model and access code without leaking keys', async () => { const off = await handle({ method: 'GET' }, {}); assert.equal(off.body.enabled, false); const on = await handle({ method: 'GET' }, { GEMINI_API_KEY: 'AIza_secret', ACCESS_CODE: 's' }); assert.equal(on.body.provider, 'gemini'); assert.equal(on.body.needsCode, true); assert(!JSON.stringify(on.body).includes('AIza_secret')); });
+  await t('no model key: the sample gets its stored grouping and pasted tests are grouped by lever or page', async () => {
+    const a = await handle({ method: 'POST', body: {} }, {}); assert.equal(a.body.mode, 'sample'); assert.equal(D.money(a.body.result.low.dollars), '$105,100');
+    const b = await handle({ method: 'POST', body: { tests: 'name,page,lift,low,high,reach,rolled_out\nA,cart,4,2,6,1,2026-06-01\nB,cart,3,1,5,1,2026-06-01\n', revenue: 'month,revenue\n2026-06,30000\n' } }, {}); assert.equal(b.body.mode, 'rules'); assert.equal(b.body.result.rows[1].status, 'overlapped'); });
+  await t('the full request path runs the agent through an OpenAI-compatible API', async () => { const r = await handle({ method: 'POST', body: {}, headers: { 'x-forwarded-for': '1.1.1.1' } }, env, deps()); assert.equal(r.body.mode, 'agent'); assert.equal(r.body.trace.length, 3); assert.equal(r.body.result.summary, F.summary); });
+  await t('bad input gets 400, oversize 413', async () => { assert.equal((await handle({ method: 'POST', body: { tests: 'a,b\n1,2' } }, env)).status, 400); assert.equal((await handle({ method: 'POST', body: { tests: 'x'.repeat(500000) } }, env)).status, 413); });
+  await t('a wrong or missing access code is refused before any model call', async () => { let calls = 0; const e = { GEMINI_API_KEY: 'k', ACCESS_CODE: 'sesame' }, f = async () => { calls++; throw new Error('no'); }; assert.equal((await handle({ method: 'POST', body: { code: 'x' } }, e, { fetchImpl: f })).status, 401); assert.equal((await handle({ method: 'POST', body: {} }, e, { fetchImpl: f })).status, 401); assert.equal(calls, 0); });
+  await t('the per-address limit stops the third run when set to two', async () => { const e = { GEMINI_API_KEY: 'k', RUNS_PER_HOUR: '2' }; const s = []; for (let i = 0; i < 3; i++) s.push((await handle({ method: 'POST', body: {}, headers: { 'cf-connecting-ip': '9.9.9.9' } }, e, deps())).status); assert.deepEqual(s, [200, 200, 429]); });
+  await t('a model outage falls back and says so', async () => { const f = async () => ({ ok: false, status: 500, text: async () => 'boom', json: async () => ({}), headers: { get: () => null } }); const r = await handle({ method: 'POST', body: {}, headers: { 'x-forwarded-for': '8.8.8.8' } }, env, { fetchImpl: f, sleep: async () => {} }); assert.equal(r.status, 200); assert.equal(r.body.mode, 'sample'); assert(r.body.error); });
+  await t('CORS honours ALLOWED_ORIGIN', () => assert.equal(corsHeaders({ ALLOWED_ORIGIN: 'https://me.example' })['access-control-allow-origin'], 'https://me.example'));
+  await t('the built page carries the ledger code and the sample', () => { require('child_process').execSync('node build-pages.js', { cwd: __dirname + '/..' }); const h = require('fs').readFileSync(__dirname + '/../docs/index.html', 'utf8'); assert(h.includes('const DOMAIN=') && h.includes('Northfield Coffee Supply') && !h.includes('/*BUNDLE*/')); });
+  console.log(n + ' agent tests passed');
+})().catch(e => { console.error(e); process.exit(1); });

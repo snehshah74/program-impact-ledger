@@ -1,0 +1,3 @@
+{ "name": "program-impact-ledger", "version": "1.0.0", "private": true, "description": "What a store's testing program really added, counted from the low end",
+  "scripts": { "build": "node build-pages.js", "test": "node test/run.js && node test/agent.js", "start": "node build-pages.js && node server.js", "deploy": "npx wrangler deploy" },
+  "engines": { "node": ">=18" } }

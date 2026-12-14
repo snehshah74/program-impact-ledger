@@ -1,0 +1,444 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Program Impact Ledger</title>
+<style>
+@font-face{font-family:DMS;src:url(fonts/dm-sans-latin-400-normal.woff2) format("woff2");font-weight:400}
+@font-face{font-family:DMS;src:url(fonts/dm-sans-latin-500-normal.woff2) format("woff2");font-weight:500}
+@font-face{font-family:DMS;src:url(fonts/dm-sans-latin-700-normal.woff2) format("woff2");font-weight:700}
+@font-face{font-family:DMM;src:url(fonts/dm-mono-latin-400-normal.woff2) format("woff2");font-weight:400}
+@font-face{font-family:DMM;src:url(fonts/dm-mono-latin-500-normal.woff2) format("woff2");font-weight:500}
+:root{--bg:#14181D;--card:#1C2128;--ink:#E7EAED;--ink2:#A3ADB8;--ink3:#78838F;--line:#2C343D;--late:#F0A63A;--hot:#EF6A5B;--ok:#6FB59A;--bar:#3A4550;--ui:DMS,system-ui,sans-serif;--mono:DMM,ui-monospace,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--ui)}
+button,input{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:2px solid var(--late);outline-offset:2px}
+.page{max-width:1240px;margin:0 auto;padding:24px 24px 56px}
+.top{display:flex;gap:28px;align-items:flex-end;flex-wrap:wrap;margin-bottom:18px}
+.title{margin:0;font:700 clamp(26px,3.4vw,38px)/1.05 var(--ui);letter-spacing:-.015em}.title small{display:block;font:400 15px/1.4 var(--ui);color:var(--ink2);letter-spacing:0;margin-top:6px;max-width:46ch}
+.nums{display:flex;gap:28px;flex-wrap:wrap;margin-left:auto}.nums div b{display:block;font:500 30px/1.05 var(--mono);letter-spacing:-.03em;font-variant-numeric:tabular-nums}.nums div b.r{color:var(--late)}.nums div span{font-size:13px;color:var(--ink2)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:18px}.card h2{margin:0 0 2px;font-size:20px;font-weight:700}.s{margin:0 0 12px;color:var(--ink2);font-size:14.5px}
+.cols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px}@media(max-width:960px){.cols{grid-template-columns:1fr}.page{padding:16px 14px 40px}}
+.cols>div{min-width:0}
+.tag{display:inline-block;font:700 11px/1 var(--mono);padding:3px 5px 2px;border-radius:3px;border:1px solid var(--ink3);color:var(--ink2);margin-right:6px;vertical-align:1px}.tag.stat{border-color:var(--hot);color:var(--hot)}.tag.urgent{border-color:var(--late);color:var(--late)}
+.tt{width:100%;border-collapse:collapse;font-size:14.5px}.tt th{text-align:left;font:500 12.5px var(--ui);color:var(--ink3);padding:6px 6px;border-bottom:1px solid var(--ink3)}.tt td{padding:8px 6px;border-bottom:1px solid var(--line)}.tt .n{text-align:right;font:400 13.5px var(--mono);font-variant-numeric:tabular-nums}.tt th.n{text-align:right;font-family:var(--ui)}
+.btn{height:38px;padding:0 14px;border-radius:8px;border:1px solid var(--ink2);background:transparent}.btn.pri{background:var(--late);color:#1A1204;border-color:var(--late);font-weight:700}.btn:disabled{opacity:.5}
+.row2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}input[type=text],input[type=password],input[type=number]{height:38px;border:1px solid var(--ink3);background:#12161A;border-radius:8px;padding:0 10px;min-width:0;flex:1 1 160px}
+.agentmsg{display:none;margin-top:8px;background:#3A1E1B;color:#F6C3BC;padding:8px 12px;border-radius:8px;font-size:14.5px}
+#steps{list-style:none;margin:10px 0 0;padding:0;color:var(--ink2);font-size:14px}#steps li{padding:2px 0 2px 16px;position:relative}#steps li:before{content:"";position:absolute;left:2px;top:11px;width:6px;height:6px;background:var(--late);border-radius:50%}
+details.conn{margin-top:10px;color:var(--ink2);font-size:14px}details.conn summary{cursor:pointer}details .row2{margin-top:8px}.small{font-size:13px;color:var(--ink3)}
+textarea{width:100%;height:80px;background:#12161A;border:1px solid var(--ink3);border-radius:8px;font:12px var(--mono);padding:8px;color:var(--ink)}
+.lede{max-width:72ch}textarea{height:170px}#rev{height:120px}
+.lbl{font-size:13px;color:var(--ink2);margin:10px 0 4px;display:block}
+.nums div b.g{color:var(--ok)}.nums div b.x{color:var(--ink3);text-decoration:line-through;text-decoration-thickness:2px}
+.bars{display:grid;grid-template-columns:minmax(150px,230px) 1fr;gap:8px 12px;align-items:center;font-size:14px}.bars .b{height:22px;border-radius:4px;background:var(--bar);position:relative;min-width:2px}.bars .b.lo{background:var(--ok)}.bars .b.hi{background:#4E7F6D}.bars .b.na{background:repeating-linear-gradient(45deg,#3A4550 0 6px,#2C343D 6px 12px)}.bars .v{font:500 13.5px var(--mono);color:var(--ink);white-space:nowrap;margin-left:8px}.bars .row{display:flex;align-items:center}
+.tt td .why{display:block;font-size:12.5px;color:var(--ink3);margin-top:2px;max-width:60ch}.st{font:500 12px var(--mono);white-space:nowrap}.st.counted{color:var(--ok)}.st.part{color:var(--late)}.st.off{color:var(--ink3)}.st.bad{color:var(--hot)}
+.gl{list-style:none;margin:0;padding:0}.gl li{padding:8px 0 8px 18px;border-top:1px solid var(--line);position:relative;font-size:14.5px}.gl li:first-child{border-top:0}.gl li:before{content:"";position:absolute;left:2px;top:15px;width:8px;height:8px;border-radius:2px;background:var(--late)}.gl li.hot:before{background:var(--hot)}.gl li.ok:before{background:var(--ok)}.gl .k{font:500 12px var(--mono);color:var(--ink3);margin-right:6px;text-transform:uppercase}
+.scroll{max-height:560px;overflow:auto}
+pre.sheet{white-space:pre-wrap;font:14px/1.6 var(--ui);background:#12161A;border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:0}
+.ql{margin:0;padding-left:20px}.ql li{margin:7px 0;font-size:14.5px}.ql .m{font:400 12px var(--mono);color:var(--ink3)}
+.mode{font-size:13.5px;color:var(--ink2);margin-top:8px}.note{font-size:13.5px;color:var(--late);margin:8px 0 0}
+.meta{display:grid;grid-template-columns:1fr 150px;gap:8px}
+</style></head><body><div class="page">
+<div class="top"><h1 class="title">Program Impact Ledger<small class="lede">What a store's testing program really added to revenue, counted from the low end: each win's low end, only while it was live, only on the shoppers it reached, and only the largest win on each lever. The agent groups tests by lever and writes the summary; code does every number.</small></h1><div class="nums" id="nums"></div></div>
+<div class="cols"><div>
+ <div class="card"><h2>The program, three ways</h2><p class="s" id="bars-s"></p><div class="bars" id="bars"></div></div>
+ <div class="card"><h2>Ledger</h2><p class="s">Every ended test, what it reported and what it counts for. Computed in code from the files and the grouping, not by the model.</p>
+  <div class="row2" style="margin-bottom:8px"><button class="btn" id="dlcsv">Download CSV</button></div>
+  <div class="scroll"><table class="tt" id="ledger"></table></div></div>
+ <div class="card"><h2>Summary for the merchant</h2><p class="s">Ready to send. Every figure in it is checked against the ledger before it is shown.</p><pre class="sheet" id="summary"></pre><p class="note" id="snote"></p>
+  <div class="row2" style="margin-top:8px"><button class="btn" id="cpsum">Copy</button></div></div>
+ </div><div>
+ <div class="card"><h2>Tests and revenue</h2><p class="s">Tests: id, name, type, page, started, ended, lift, low, high (the 95% range, in % revenue per visitor), reach (share of revenue the test's shoppers or products make up), rolled_out and reverted dates. profit_low and notes are optional.</p>
+  <div class="meta"><div><label class="lbl" for="merchant">Store</label><input type="text" id="merchant" aria-label="Store name"></div><div><label class="lbl" for="target">90-day target ($)</label><input type="number" id="target" aria-label="90-day target"></div></div>
+  <label class="lbl" for="tests">Ended tests CSV</label><textarea id="tests" spellcheck="false"></textarea>
+  <div class="row2" style="margin-top:6px"><input type="file" id="file" accept=".csv,text/csv" aria-label="Upload a tests CSV"></div>
+  <label class="lbl" for="rev">Monthly revenue CSV (month, revenue)</label><textarea id="rev" spellcheck="false"></textarea>
+  <div class="row2" style="margin-top:8px"><input type="password" id="code" placeholder="Access code" aria-label="Access code" autocomplete="off" style="display:none"><button class="btn pri" id="run">Build the ledger</button><button class="btn" id="reset">Use the sample</button></div>
+  <div class="agentmsg" id="amsg"></div><p class="mode" id="mode"></p><ul id="steps"></ul>
+  <details class="conn"><summary>Connect an agent backend</summary><div class="row2"><input type="text" id="apiurl" placeholder="https://your-worker.workers.dev" aria-label="Backend address"><button class="btn" id="conbtn">Connect</button></div></details></div>
+ <div class="card"><h2>Next checks</h2><p class="s" id="hb-s"></p><ul class="gl" id="next"></ul></div>
+ <div class="card"><h2>Flags</h2><p class="s">Wins never shipped, shipped without a clear win, profit that may have fallen, short tests, wins that may have faded, and overlaps.</p><ul class="gl" id="flags"></ul></div>
+ <div class="card"><h2>How the tests were grouped</h2><p class="s">Tests that pull the same lever win some of the same shoppers. On each day only the largest live win in a group is counted.</p><ul class="gl" id="groups"></ul></div>
+ <div class="card"><h2>Questions for the merchant</h2><ol class="ql" id="qs"></ol></div>
+ </div></div>
+<script src="config.js"></script>
+<script>
+const SAMPLE=(function(){const module={exports:{}};const exports=module.exports;'use strict';
+// A made-up Shopify coffee store, "Northfield Coffee Supply", with 14 ended tests and 12 months of revenue (Dec 2025 to Nov 2026).
+// Lifts are revenue per visitor against control, in percent, with the 95% range. reach is the share of store revenue
+// the test's shoppers or products account for. No real store or test data.
+const TESTS = `id,name,type,page,started,ended,lift,low,high,profit_low,reach,rolled_out,reverted,notes
+T01,Exit-intent popup: 10% off first order,offer,sitewide popup,2025-11-03,2025-11-24,1.1,0.1,2.1,,0.55,2025-12-01,,
+T02,Free shipping threshold $60 to $75,shipping,cart,2026-02-02,2026-02-27,4.1,1.2,7.0,,1.0,2026-03-02,,
+T03,Reviews above the fold on product pages,content,product page,2026-01-12,2026-02-06,2.2,0.4,4.0,,0.85,2026-02-09,,
+T04,Starter Kit price $48 to $54,price,product page: Starter Kit,2026-03-02,2026-04-03,6.8,2.1,11.5,4.0,0.22,2026-04-06,,
+T05,"Spend $100, get 10% off (sitewide banner)",offer,sitewide banner,2026-04-13,2026-05-15,3.4,0.6,6.2,,1.0,2026-05-18,,
+T06,Sticky add-to-cart on mobile product pages,content,product page,2026-05-18,2026-06-12,1.9,0.2,3.6,,0.85,2026-06-15,,
+T07,Express pay buttons first in checkout,checkout,checkout,2026-06-01,2026-06-26,1.5,-0.8,3.8,,1.0,2026-07-01,,
+T08,Grinder upsell after purchase at 15% off,post-purchase,thank-you page,2026-06-22,2026-07-24,2.8,1.0,4.6,,1.0,,,
+T09,Subscription first order 20% off instead of 10%,offer,subscription page,2026-07-06,2026-07-31,5.2,0.9,9.5,-1.5,0.30,2026-08-03,,
+T10,Free-shipping progress bar in the cart drawer,content,cart,2026-08-10,2026-09-04,2.4,0.5,4.3,,1.0,2026-09-08,,
+T11,Whole bean 12 oz price $16 to $17,price,collection: whole bean,2025-12-08,2026-01-09,3.0,0.8,5.2,,0.35,2026-01-12,2026-06-01,Went back to $16 after the supplier change
+T12,Coffee quiz link on collection pages,content,collection pages,2026-09-14,2026-10-09,-2.1,-3.9,-0.3,,0.6,,,
+T13,Homepage hero: gift guide instead of bestsellers,content,homepage,2026-10-19,2026-10-27,2.6,0.3,4.9,,0.40,2026-10-28,,
+T14,Free gift with orders over $90,offer,cart,2026-11-03,2026-11-20,3.9,1.4,6.4,,1.0,2026-11-21,,
+`;
+const REVENUE = `month,revenue
+2025-12,820000
+2026-01,410000
+2026-02,395000
+2026-03,430000
+2026-04,445000
+2026-05,470000
+2026-06,455000
+2026-07,440000
+2026-08,465000
+2026-09,480000
+2026-10,520000
+2026-11,910000
+`;
+const MERCHANT = 'Northfield Coffee Supply';
+const TARGET = 60000;
+// A stored reading of which tests pull the same lever, used for this sample when no model key is set.
+const GROUPS = [
+  { lever: 'Order value threshold', test_ids: ['T02', 'T05', 'T10', 'T14'], why: 'All four push shoppers past a spend level: the free shipping threshold, its progress bar, the spend-$100 discount and the free gift over $90.' },
+  { lever: 'Product page layout', test_ids: ['T03', 'T06'], why: 'Both change how the same product page persuades the same shoppers.' },
+  { lever: 'First-order discount', test_ids: ['T01', 'T09'], why: 'Both give new customers a discount on their first order, so they partly win the same shoppers.' },
+  { lever: 'Starter Kit price', test_ids: ['T04'], why: 'A price change on one product.' },
+  { lever: 'Whole bean price', test_ids: ['T11'], why: 'A price change on one collection.' },
+];
+module.exports = { TESTS, REVENUE, MERCHANT, TARGET, GROUPS };
+
+;return module.exports})();
+const DOMAIN=(function(){const module={exports:{}};const exports=module.exports;const require=function(){return SAMPLE};'use strict';
+// The math. Everything the page shows is computed here from the merchant's tests, revenue and a grouping of tests by lever.
+// The method follows "count your wins from the low end": use the low end of each 95% range, count each winner only from
+// the day it went live (and only until it was turned off), apply each lift only to the share of revenue it reached, and
+// in each group of tests that pull the same lever count only the largest winner. The result is a range, not one number.
+const S = require('./sample');
+
+const DAY = 864e5, STALE_DAYS = 300, SHORT_DAYS = 14, HOLDBACK_SHARE = 20;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// ---------- parsing ----------
+function parseCSV(text) {
+  const rows = []; let row = [], cell = '', q = false; text = String(text || '').replace(/^﻿/, '');
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; continue; }
+    if (c === '"') q = true; else if (c === ',') { row.push(cell); cell = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; } else cell += c;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows.map(r => r.map(x => x.trim())).filter(r => r.some(x => x !== ''));
+}
+const norm = h => String(h).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const COLS = {
+  id: ['id', 'test id', 'test'], name: ['name', 'test name', 'title', 'experiment'], type: ['type', 'test type', 'kind', 'category'],
+  page: ['page', 'target', 'funnel step', 'location', 'targeting'], lever: ['lever', 'group'],
+  started: ['started', 'start', 'start date', 'started on'], ended: ['ended', 'end', 'end date', 'ended on'],
+  lift: ['lift', 'rpv lift', 'lift pct', 'reported lift', 'revenue per visitor lift'], low: ['low', 'lift low', 'lower', 'ci low', 'low end', 'range low'],
+  high: ['high', 'lift high', 'upper', 'ci high', 'high end', 'range high'], profit_low: ['profit low', 'ppv low', 'profit lift low'],
+  reach: ['reach', 'audience share', 'revenue share', 'share of revenue'], rolled_out: ['rolled out', 'shipped', 'live since', 'rollout date', 'rolled out on'],
+  reverted: ['reverted', 'reverted on', 'turned off', 'switched off'], notes: ['notes', 'note', 'comment'],
+};
+function headerMap(head) {
+  const h = head.map(norm), m = {};
+  Object.entries(COLS).forEach(([k, names]) => { const i = h.findIndex(x => names.includes(x)); if (i >= 0) m[k] = i; });
+  return m;
+}
+const num = v => { if (v === undefined || v === null) return null; const s = String(v).replace(/[$,%\s]/g, ''); if (s === '' || !/^[-+]?\d*\.?\d+$/.test(s)) return null; return parseFloat(s); };
+function dayOf(v) {
+  const m = String(v || '').trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/); if (!m) return null;
+  const d = Date.UTC(+m[1], +m[2] - 1, +m[3]); return isNaN(d) || new Date(d).getUTCDate() !== +m[3] ? null : d / DAY;
+}
+const ymd = d => new Date(d * DAY).toISOString().slice(0, 10);
+const nice = d => { const x = new Date(d * DAY); return MONTHS[x.getUTCMonth()] + ' ' + x.getUTCDate() + ', ' + x.getUTCFullYear(); };
+const YES = /^(y|yes|true|shipped|live|1)$/i, NO = /^(n|no|false|not shipped|0|)$/i;
+
+function readTests(text) {
+  const rows = parseCSV(text); if (rows.length < 2) return { error: 'The tests file needs a header row and at least one test.' };
+  const m = headerMap(rows[0]), need = ['name', 'lift', 'low', 'high'].filter(k => m[k] === undefined);
+  if (need.length) return { error: 'The tests file is missing ' + need.join(', ') + ' (each lift with the low and high end of its 95% range). Columns found: ' + rows[0].join(', ') + '.' };
+  const tests = [], problems = [], seen = new Set();
+  rows.slice(1).forEach((r, i) => {
+    const g = k => (m[k] === undefined ? '' : (r[m[k]] || ''));
+    let id = g('id') || ('T' + String(i + 1).padStart(2, '0')); if (seen.has(id)) { problems.push('Row ' + (i + 2) + ' repeats the id ' + id + ', so it was skipped.'); return; } seen.add(id);
+    const t = { id, name: (g('name') || id).slice(0, 120), type: (g('type') || 'other').toLowerCase().slice(0, 30), page: g('page').slice(0, 80), lever: g('lever').slice(0, 80), notes: g('notes').slice(0, 200),
+      started: dayOf(g('started')), ended: dayOf(g('ended')), lift: num(g('lift')), low: num(g('low')), high: num(g('high')), profitLow: num(g('profit_low')), reach: num(g('reach')), rolledOut: null, rolledGuess: false, reverted: dayOf(g('reverted')) };
+    if (t.lift === null || t.low === null || t.high === null || !(t.low <= t.lift && t.lift <= t.high)) { problems.push(t.id + ' (' + t.name + ') has no readable lift and range, so it was left out. What were its lift and 95% range?'); return; }
+    if (t.reach !== null) { if (t.reach > 1) t.reach /= 100; if (t.reach <= 0 || t.reach > 1) t.reach = null; }
+    const ro = g('rolled_out');
+    if (dayOf(ro) !== null) t.rolledOut = dayOf(ro);
+    else if (YES.test(ro)) { t.rolledGuess = true; t.rolledOut = t.ended !== null ? t.ended + 1 : null; }
+    else if (!NO.test(ro)) problems.push(t.id + ' has a rollout value "' + ro.slice(0, 30) + '" that is not a date, so it was treated as not shipped. When did it go live?');
+    if (g('reverted') && t.reverted === null) problems.push(t.id + ' has a turned-off value that is not a date, so it was treated as still live.');
+    tests.push(t);
+  });
+  if (!tests.length) return { error: 'No test in the file had a readable lift and range.' };
+  return { tests, problems };
+}
+
+function readRevenue(text) {
+  const rows = parseCSV(text); if (rows.length < 2) return { error: 'The revenue file needs a header row and at least one month.' };
+  const months = [], problems = [];
+  rows.slice(1).forEach((r, i) => {
+    const mm = String(r[0] || '').match(/^(\d{4})-(\d{1,2})/), v = num(r[1]);
+    if (!mm || v === null || v < 0 || +mm[2] < 1 || +mm[2] > 12) { problems.push('Revenue row ' + (i + 2) + ' ("' + r.join(',').slice(0, 40) + '") was not read. Months look like 2026-03.'); return; }
+    const y = +mm[1], mo = +mm[2], start = Date.UTC(y, mo - 1, 1) / DAY, next = Date.UTC(y, mo, 1) / DAY;
+    months.push({ key: y + '-' + String(mo).padStart(2, '0'), start, days: next - start, revenue: v });
+  });
+  months.sort((a, b) => a.start - b.start);
+  for (let i = 1; i < months.length; i++) if (months[i].start !== months[i - 1].start + months[i - 1].days) return { error: 'The revenue months must be consecutive, with no gaps or repeats (' + months[i - 1].key + ' then ' + months[i].key + ').' };
+  if (!months.length) return { error: 'No month in the revenue file could be read.' };
+  if (months.length > 36) return { error: 'Use at most 36 months of revenue.' };
+  return { months, problems };
+}
+
+function prepare(body) {
+  body = body || {};
+  const testsText = typeof body.tests === 'string' && body.tests.trim() ? body.tests : S.TESTS;
+  const revText = typeof body.revenue === 'string' && body.revenue.trim() ? body.revenue : S.REVENUE;
+  const T = readTests(testsText); if (T.error) return { error: T.error };
+  const R = readRevenue(revText); if (R.error) return { error: R.error };
+  if (T.tests.length > 200) return { error: 'Use at most 200 tests.' };
+  const isSample = testsText === S.TESTS && revText === S.REVENUE;
+  const months = R.months, start = months[0].start, end = months[months.length - 1].start + months[months.length - 1].days - 1;
+  const target = num(body.target), merchant = String(body.merchant || (isSample ? S.MERCHANT : 'the store')).slice(0, 80);
+  return { ctx: { tests: T.tests, months, start, end, merchant, target: target !== null && target > 0 ? target : (isSample && body.target === undefined ? S.TARGET : null), problems: T.problems.concat(R.problems), isSample } };
+}
+
+// ---------- groups ----------
+// Takes a proposed grouping ({lever, test_ids, why}) and returns a clean one: unknown ids and repeats are rejected,
+// and every test not placed in a group becomes a group of its own.
+function resolveGroups(ctx, proposed) {
+  const ids = new Map(ctx.tests.map(t => [t.id.toLowerCase(), t.id])), used = new Set(), groups = [], rejected = [];
+  (Array.isArray(proposed) ? proposed : []).slice(0, 100).forEach((g, gi) => {
+    if (!g || typeof g !== 'object') return;
+    const lever = String(g.lever || 'Group ' + (gi + 1)).slice(0, 60), members = [];
+    (Array.isArray(g.test_ids) ? g.test_ids : []).forEach(raw => {
+      const id = ids.get(String(raw).trim().toLowerCase());
+      if (!id) { rejected.push('"' + String(raw).slice(0, 20) + '" in ' + lever + ' is not a test id in the file.'); return; }
+      if (used.has(id)) { rejected.push(id + ' was placed in two groups; it stays in the first.'); return; }
+      used.add(id); members.push(id);
+    });
+    if (members.length) groups.push({ lever, test_ids: members, why: String(g.why || '').slice(0, 240), auto: false });
+  });
+  ctx.tests.forEach(t => { if (!used.has(t.id)) groups.push({ lever: t.name, test_ids: [t.id], why: '', auto: true }); });
+  return { groups, rejected };
+}
+// Without the agent: tests share a group when the file gives the same lever, or failing that the same page.
+function ruleGroups(ctx) {
+  const by = new Map();
+  ctx.tests.forEach(t => { const k = norm(t.lever || t.page || t.id); if (!by.has(k)) by.set(k, { lever: t.lever || t.page || t.name, test_ids: [], why: t.lever ? 'Same lever in the file.' : 'Same page in the file.' }); by.get(k).test_ids.push(t.id); });
+  return [...by.values()].filter(g => g.test_ids.length > 1);
+}
+
+// ---------- the ledger ----------
+const isWin = t => t.low > 0, isLoss = t => t.high < 0;
+function liveSpan(t, ctx) {
+  if (t.rolledOut === null) return null;
+  const from = Math.max(t.rolledOut, ctx.start), to = Math.min(t.reverted !== null ? t.reverted : ctx.end + 1, ctx.end + 1);
+  return to > from ? { from, to } : { from, to: from };
+}
+// Revenue a set of live changes added, day by day. Observed revenue already includes them, so the added part of a day's
+// revenue is rev * (1 - 1/F), where F multiplies (1 + reach * lift) over the changes live that day. Within a group of tests
+// that pull the same lever, only the largest live winner counts on each day. Credit is split by each change's share.
+function added(ctx, groups) {
+  const per = {}, w0 = ctx.end - 89; let total = 0, last90 = 0;
+  groups.forEach(g => g.forEach(x => (per[x.t.id] = { total: 0, last90: 0, days: 0 })));
+  const spans = new Map(); groups.forEach(g => g.forEach(x => spans.set(x.t.id, liveSpan(x.t, ctx))));
+  ctx.months.forEach(m => {
+    const rev = m.revenue / m.days;
+    for (let d = m.start; d < m.start + m.days; d++) {
+      const on = [];
+      groups.forEach(g => { let best = null; g.forEach(x => { const sp = spans.get(x.t.id); if (!sp || d < sp.from || d >= sp.to) return; const e = x.t.reach * x.lift / 100; if (!best || e > best.e) best = { x, e }; }); if (best) on.push(best); });
+      if (!on.length) continue;
+      const F = on.reduce((p, o) => p * (1 + o.e), 1), sum = on.reduce((s, o) => s + o.e, 0), add = rev * (1 - 1 / F);
+      total += add; if (d >= w0) last90 += add;
+      on.forEach(o => { const r = per[o.x.t.id]; r.total += add * o.e / sum; r.days++; if (d >= w0) r.last90 += add * o.e / sum; });
+    }
+  });
+  return { total, last90, per };
+}
+// What a set of changes is worth over a year of this store's revenue if all are live the whole time.
+function runRate(ctx, items) {
+  const yearRev = ctx.months.reduce((s, m) => s + m.revenue, 0) * 12 / ctx.months.length;
+  const F = items.reduce((p, x) => p * (1 + x.t.reach * x.lift / 100), 1); return yearRev * (1 - 1 / F);
+}
+
+function ledger(ctx, proposed) {
+  const rg = resolveGroups(ctx, proposed), byId = new Map(ctx.tests.map(t => [t.id, t]));
+  const revenue = ctx.months.reduce((s, m) => s + m.revenue, 0);
+  const shippedWin = t => isWin(t) && t.rolledOut !== null && t.reach !== null && liveSpan(t, ctx).to > liveSpan(t, ctx).from;
+  const lowGroups = [];
+  rg.groups.forEach(g => { const wins = g.test_ids.map(id => byId.get(id)).filter(shippedWin); g.shippedWins = wins.map(t => t.id); if (wins.length) lowGroups.push(wins.map(t => ({ t, lift: t.low }))); });
+  const low = added(ctx, lowGroups), high = added(ctx, ctx.tests.filter(shippedWin).map(t => [{ t, lift: t.lift }]));
+  const liveAtEnd = t => { const sp = liveSpan(t, ctx); return !!sp && sp.to === ctx.end + 1 && sp.to > sp.from; };
+  // What is live at the end of the period: in each group, the largest winner still live.
+  const rateItems = lowGroups.map(g => g.filter(x => liveAtEnd(x.t)).sort((a, b) => b.t.reach * b.lift - a.t.reach * a.lift)[0]).filter(Boolean), rate = runRate(ctx, rateItems);
+  const winners = ctx.tests.filter(isWin), naivePct = winners.reduce((s, t) => s + t.lift, 0);
+  const groupOf = id => rg.groups.find(g => g.test_ids.includes(id));
+  const rivals = t => groupOf(t.id).shippedWins.filter(x => x !== t.id);
+  const rows = ctx.tests.map(t => {
+    const sp = liveSpan(t, ctx), days = sp ? sp.to - sp.from : 0, ran = t.started !== null && t.ended !== null ? t.ended - t.started + 1 : null;
+    let status, why;
+    if (isLoss(t)) { status = 'lost'; why = 'Lost to control.'; }
+    else if (!isWin(t)) { status = t.rolledOut !== null ? 'no clear win, shipped' : 'no clear result'; why = 'Its range runs from ' + pc(t.low) + ' to ' + pc(t.high) + ', so it may have done nothing' + (t.rolledOut !== null ? '. Shipped anyway, so it counts as nothing.' : '.'); }
+    else if (t.rolledOut === null) { status = 'not shipped'; why = 'Won, but was never shipped, so it added nothing.'; }
+    else if (t.reach === null) { status = 'reach unknown'; why = 'Not counted: the file does not say what share of revenue it reached.'; }
+    else if (!days) { status = 'not live in period'; why = 'Was not live during these months.'; }
+    else {
+      const cd = low.per[t.id] ? low.per[t.id].days : 0, base = 'Low end ' + pc(t.low) + ' on the ' + Math.round(t.reach * 100) + '% of revenue it reached';
+      if (!cd) { status = 'overlapped'; why = 'Pulls the same lever as ' + rivals(t).join(', ') + '. A larger win on that lever was live every day this one was, so it adds nothing on top.'; }
+      else if (cd < days) { status = 'counted part-time'; why = base + ', for ' + cd + ' of its ' + days + ' live days. On the other days a larger win on the same lever (' + rivals(t).join(', ') + ') was live, so only that one counts.'; }
+      else { status = 'counted'; why = base + ', for the ' + days + ' days it was live' + (t.reverted !== null && t.reverted <= ctx.end ? ' (turned off ' + nice(t.reverted) + ')' : '') + '.'; }
+    }
+    return { id: t.id, name: t.name, type: t.type, page: t.page, lift: t.lift, low: t.low, high: t.high, reach: t.reach, liveDays: days, ranDays: ran, status, why,
+      lowAdded: low.per[t.id] ? low.per[t.id].total : 0, highAdded: high.per[t.id] ? high.per[t.id].total : 0 };
+  });
+
+  const flags = [], questions = ctx.problems.map(p => ({ question: p, from: 'file' }));
+  ctx.tests.forEach(t => {
+    const sp = liveSpan(t, ctx), ran = t.started !== null && t.ended !== null ? t.ended - t.started + 1 : null;
+    if (isWin(t) && t.rolledOut === null && t.reach !== null) { const v = runRate(ctx, [{ t, lift: t.low }]); flags.push({ kind: 'not shipped', test: t.id, value: v, text: t.id + ' (' + t.name + ') won but was never shipped. Live, it would be worth at least ' + money(v) + ' a year.' }); }
+    if (!isWin(t) && !isLoss(t) && t.rolledOut !== null) flags.push({ kind: 'no clear win', test: t.id, text: t.id + ' (' + t.name + ') was shipped though its range crosses zero (' + pc(t.low) + ' to ' + pc(t.high) + '). It may be doing nothing.' });
+    if (isWin(t) && t.rolledOut !== null && t.profitLow !== null && t.profitLow <= 0) flags.push({ kind: 'profit flat', test: t.id, text: t.id + ' (' + t.name + ') won on revenue, but profit per visitor may have fallen (low end ' + pc(t.profitLow) + '). The extra revenue may cost more than it earns.' });
+    if (isWin(t) && ran !== null && ran < SHORT_DAYS) flags.push({ kind: 'short test', test: t.id, text: t.id + ' (' + t.name + ') ran ' + ran + ' days, under two full weeks, so its lift may lean on a few unusual days.' });
+    if (shippedWin(t) && liveAtEnd(t) && ctx.end + 1 - t.rolledOut >= STALE_DAYS) flags.push({ kind: 'may have faded', test: t.id, text: t.id + ' (' + t.name + ') has been live ' + (ctx.end + 1 - t.rolledOut) + ' days without a re-check. The shoppers it won over may not be the ones you have now.' });
+    if (isWin(t) && t.reverted !== null && t.reverted <= ctx.end) flags.push({ kind: 'turned off', test: t.id, text: t.id + ' (' + t.name + ') was turned off on ' + nice(t.reverted) + ', so it counts only until then.' + (t.notes ? ' Note: ' + t.notes : '') });
+    if (isWin(t) && t.reach === null) questions.push({ question: 'What share of revenue did ' + t.id + ' (' + t.name + ') reach? Without it, the win is not counted.', from: 'reach' });
+    if (t.rolledGuess) questions.push({ question: 'On what date did ' + t.id + ' go live? It was counted from the day after its test ended.', from: 'date' });
+  });
+  rg.groups.filter(g => g.shippedWins.length > 1).forEach(g => flags.push({ kind: 'overlap', test: g.shippedWins[0], text: g.shippedWins.join(', ') + ' pull the same lever (' + g.lever + '). On each day only the largest of them that was live is counted.' }));
+
+  // One holdback check: the counted, still-live winner the run rate leans on most.
+  let holdback = null;
+  if (ctx.tests.some(t => shippedWin(t) && liveAtEnd(t) && low.per[t.id] && low.per[t.id].total > 0)) {
+    const best = ctx.tests.filter(t => shippedWin(t) && liveAtEnd(t) && low.per[t.id] && low.per[t.id].total > 0).map(t => ({ t, v: runRate(ctx, [{ t, lift: t.low }]), year: low.per[t.id].total })).sort((a, b) => b.year - a.year)[0], t = best.t;
+    holdback = t.type === 'price'
+      ? { test: t.id, name: t.name, share: null, value: best.year, text: t.id + ' (' + t.name + ') is the live win the year leans on most (at least ' + money(best.year) + ' this period). Its price is already the store price, so checking it means a new price test against the old price.' }
+      : { test: t.id, name: t.name, share: HOLDBACK_SHARE, value: best.year, text: 'Switch ' + t.id + ' (' + t.name + ') off for ' + HOLDBACK_SHARE + '% of shoppers once the store is open for changes again. The year leans on it most of the wins still live (at least ' + money(best.year) + ' this period). If the group without it does as well, the win has faded or was smaller than its test showed. A smaller group needs longer to reach enough orders.' };
+  }
+  const target = ctx.target ? { target: ctx.target, last90: low.last90, gap: Math.max(0, ctx.target - low.last90), met: low.last90 >= ctx.target } : null;
+  const notShipped = flags.filter(f => f.kind === 'not shipped').reduce((s, f) => s + f.value, 0);
+  return {
+    merchant: ctx.merchant, period: { from: ymd(ctx.start), to: ymd(ctx.end), label: 'the ' + ctx.months.length + ' months to ' + nice(ctx.end), months: ctx.months.length },
+    revenue, naive: { pct: naivePct, dollars: revenue * naivePct / 100, winners: winners.length },
+    low: { dollars: low.total, pct: low.total / revenue * 100, last90: low.last90 }, high: { dollars: high.total, pct: high.total / revenue * 100 }, runRate: rate, notShipped,
+    counts: { tests: ctx.tests.length, winners: winners.length, shipped: ctx.tests.filter(shippedWin).length, counted: Object.values(low.per).filter(x => x.days > 0).length, notShipped: flags.filter(f => f.kind === 'not shipped').length, lost: ctx.tests.filter(isLoss).length },
+    rows, groups: rg.groups.map(g => ({ lever: g.lever, test_ids: g.test_ids, why: g.why, auto: g.auto })), flags, holdback, target, questions, rejected: rg.rejected,
+  };
+}
+
+// ---------- formatting and the number check ----------
+function money(v) { v = Math.round(v); const a = Math.abs(v); if (a >= 1e6) return '$' + (v / 1e6).toFixed(2) + 'M'; if (a >= 1e4) return '$' + (Math.round(v / 100) * 100).toLocaleString('en-US'); return '$' + (Math.round(v / 10) * 10).toLocaleString('en-US'); }
+function share(v) { return (Math.round(v * 10) / 10).toFixed(1) + '%'; }
+function pc(v) { return (v > 0 ? '+' : '') + (Math.round(v * 10) / 10).toFixed(1) + '%'; }
+const r1 = v => Math.round(v * 10) / 10;
+
+// The figures a summary may quote, with what each one is.
+function figures(L) {
+  const f = [['Sum of reported lifts of the ' + L.counts.winners + ' winners', pc(L.naive.pct)], ['Revenue in the period', money(L.revenue)],
+    ['Added at the low end (cautious)', money(L.low.dollars)], ['Low end as a share of revenue', share(L.low.pct)], ['Added if every shipped win held at its reported size', money(L.high.dollars)],
+    ['High end as a share of revenue', share(L.high.pct)], ['Yearly worth of what is live now, low end', money(L.runRate)], ['Added in the last 90 days, low end', money(L.low.last90)]];
+  if (L.target) { f.push(['90-day target', money(L.target.target)]); if (!L.target.met) f.push(['Short of the target by', money(L.target.gap)]); }
+  if (L.notShipped) f.push(['Yearly worth of winners never shipped, low end', money(L.notShipped)]);
+  if (L.holdback) { f.push(['Holdback test: ' + L.holdback.test + ', what it added this period at the low end', money(L.holdback.value)]); if (L.holdback.share) f.push(['Holdback share of shoppers', L.holdback.share + '%']); }
+  Object.entries(L.counts).forEach(([k, v]) => f.push(['Count: ' + k, String(v)]));
+  return f.map(([what, value]) => ({ what, value }));
+}
+const MONTH_RE = '(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?';
+// Returns the numbers in a text that no figure, test or date supports.
+function unsupported(text, L, ctx) {
+  let s = String(text || '');
+  s = s.replace(/\b\d{4}-\d{2}-\d{2}\b/g, ' ').replace(new RegExp('\\b' + MONTH_RE + '\\s+\\d{1,2}(?:st|nd|rd|th)?\\b', 'gi'), ' ').replace(/\bT\d+\b/g, ' ').replace(/\b(?:19|20)\d{2}\b/g, ' ');
+  const moneyV = [L.revenue, L.naive.dollars, L.low.dollars, L.high.dollars, L.runRate, L.low.last90, L.notShipped].concat(L.target ? [L.target.target, L.target.gap] : [], L.holdback ? [L.holdback.value] : [], L.flags.filter(f => f.value).map(f => f.value), L.rows.flatMap(r => [r.lowAdded, r.highAdded]));
+  const pctV = [L.naive.pct, L.low.pct, L.high.pct].concat(ctx.tests.flatMap(t => (t.name.match(/\d+(?:\.\d+)?(?=\s*%)/g) || []).map(Number)), ctx.tests.flatMap(t => [t.lift, t.low, t.high, t.profitLow, t.reach !== null ? t.reach * 100 : null]).filter(v => v !== null), L.holdback && L.holdback.share ? [L.holdback.share] : []);
+  const plain = new Set(['90', '95', '12'].concat(Object.values(L.counts).map(String), L.rows.map(r => String(r.liveDays)), L.rows.filter(r => r.ranDays).map(r => String(r.ranDays)), [String(L.period.months)], L.holdback && L.holdback.share ? [String(L.holdback.share)] : [], ctx.tests.flatMap(t => (t.name.match(/\d+(?:\.\d+)?/g) || []))));
+  const nameMoney = ctx.tests.flatMap(t => (t.name.match(/\$\d[\d,]*/g) || []).map(x => num(x)));
+  const bad = [], re = /([-+]?)(\$?)((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*(%|[kKmM]\b|million\b|thousand\b)?/g; let m;
+  while ((m = re.exec(s))) {
+    const tok = m[0].trim(), isMoney = !!m[2], unit = (m[4] || '').toLowerCase(), raw = m[3].replace(/,/g, ''), v = parseFloat(raw), dec = (raw.split('.')[1] || '').length;
+    if (unit === '%') { const sign = m[1] === '-' ? -1 : 1; if (!pctV.some(p => r1(Math.abs(p)).toFixed(dec) === v.toFixed(dec) || Math.abs(p).toFixed(dec) === v.toFixed(dec) || (sign < 0 && p < 0 && Math.abs(p).toFixed(dec) === v.toFixed(dec)))) bad.push(tok); continue; }
+    if (isMoney || unit) {
+      const mult = unit === 'm' || unit === 'million' ? 1e6 : unit === 'k' || unit === 'thousand' ? 1e3 : 1, val = v * mult;
+      if (nameMoney.includes(val)) continue;
+      const ok = moneyV.some(x => { if (!x) return false; if (mult > 1) return (x / mult).toFixed(dec) === v.toFixed(dec) || Math.round(x / mult) === v; const z = (raw.match(/0+$/) || [''])[0].length; const step = Math.pow(10, Math.min(z, 6)); return Math.abs(Math.round(x / step) * step - val) < 1 || Math.abs(x - val) <= Math.max(1, x * 0.002); });
+      if (!ok) bad.push(tok); continue;
+    }
+    if (!plain.has(raw) && !(v >= 1 && v <= 3 && dec === 0)) bad.push(tok);
+  }
+  return bad;
+}
+function codeSummary(L) {
+  const s = [];
+  s.push('Over ' + L.period.label + ', your ' + L.counts.winners + ' winning tests add up to ' + pc(L.naive.pct) + ' if you sum their reported lifts. That sum is more than the store kept: some wins pull the same lever, some reached only part of your shoppers, some went live late or were turned off, and each lift is the middle of a range.');
+  s.push('Counting from the low ends, the program added at least ' + money(L.low.dollars) + ' (' + share(L.low.pct) + ' of revenue), and up to ' + money(L.high.dollars) + ' if every shipped win held at its reported size. What is live now is worth at least ' + money(L.runRate) + ' a year.');
+  if (L.target) s.push('In the last 90 days it added at least ' + money(L.low.last90) + ' against the ' + money(L.target.target) + ' target' + (L.target.met ? ', so the target is met at the low end.' : ', short by ' + money(L.target.gap) + ' at the low end.'));
+  const ns = L.flags.filter(f => f.kind === 'not shipped').sort((a, b) => b.value - a.value)[0];
+  const next = []; if (ns) next.push('ship ' + ns.test + ' (' + L.rows.find(r => r.id === ns.test).name + '), worth at least ' + money(ns.value) + ' a year'); if (L.holdback) next.push((L.holdback.share ? 'switch ' + L.holdback.test + ' (' + L.holdback.name + ') off for ' + L.holdback.share + '% of shoppers to confirm it still earns' : 'recheck ' + L.holdback.test + ' (' + L.holdback.name + ') with a new price test'));
+  if (next.length) s.push('Next, we suggest you ' + next.join(', and ') + '.');
+  return s.join(' ');
+}
+function ledgerCSV(L) {
+  const q = v => (/[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v));
+  return ['id,name,type,lift,low,high,reach,live_days,status,low_end_added,high_end_added,why'].concat(L.rows.map(r => [r.id, r.name, r.type, r.lift, r.low, r.high, r.reach === null ? '' : r.reach, r.liveDays, r.status, Math.round(r.lowAdded), Math.round(r.highAdded), r.why].map(q).join(','))).join('\n') + '\n';
+}
+
+// Builds the full result from a grouping. source: 'agent', 'sample' (stored grouping) or 'rules'.
+function build(ctx, sub, source) {
+  sub = sub || {};
+  const L = ledger(ctx, sub.groups); L.source = source;
+  const clean = v => String(v === undefined || v === null ? '' : v).replace(/\s+/g, ' ').trim();
+  const code = codeSummary(L); let summary = clean(sub.summary).slice(0, 1400), summaryNote = '';
+  if (summary) { const bad = unsupported(summary, L, ctx); if (bad.length) { summaryNote = 'The agent\'s summary quoted figures the ledger does not support (' + bad.slice(0, 5).join(', ') + '), so this summary is written from the ledger instead.'; summary = code; } }
+  else summary = code;
+  L.summary = summary; L.summaryNote = summaryNote;
+  (Array.isArray(sub.questions) ? sub.questions : []).slice(0, 8).forEach(x => { const q = clean(x && typeof x === 'object' ? x.question : x).slice(0, 300); if (q) L.questions.push({ question: q, from: 'agent' }); });
+  L.figures = figures(L); L.csv = ledgerCSV(L);
+  return L;
+}
+function base(ctx) {
+  if (ctx.isSample) { const L = build(ctx, { groups: S.GROUPS }, 'sample'); return L; }
+  return build(ctx, { groups: ruleGroups(ctx) }, 'rules');
+}
+module.exports = { share, parseCSV, readTests, readRevenue, prepare, resolveGroups, ruleGroups, ledger, build, base, figures, unsupported, codeSummary, money, pc, dayOf, nice };
+
+;return module.exports})();
+
+const D=DOMAIN,S=SAMPLE,$=id=>document.getElementById(id),esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let api=((window.APP_CONFIG||{}).apiBase||'').replace(/\/$/,''),info=null,R=null;
+const body=()=>({tests:$('tests').value,revenue:$('rev').value,merchant:$('merchant').value,target:$('target').value});
+function local(){const p=D.prepare(body());if(p.error){msg(p.error);return null}return D.base(p.ctx)}
+function msg(t){const m=$('amsg');m.textContent=t||'';m.style.display=t?'block':'none'}
+function modeText(r,extra){const s=r.source;return (s==='agent'?'The agent grouped the tests and wrote the summary'+(extra?' ('+extra+')':'')+'. ':s==='sample'?'Showing a stored grouping of the sample tests. Connect a backend with a model key to have the agent group them live. ':'No agent: tests were grouped by the lever or page given in the file, and the summary is written from the ledger. ')+(r.note||'')}
+const STC=s=>s==='counted'?'counted':s==='counted part-time'?'part':/lost|no clear|not shipped|unknown/.test(s)?'bad':'off';
+function paint(r,mode){R=r;
+ $('nums').innerHTML='<div><b class="x">'+D.pc(r.naive.pct)+'</b><span>wins added up</span></div><div><b class="g">'+D.money(r.low.dollars)+'</b><span>added, low end</span></div><div><b>'+D.money(r.runRate)+'</b><span>a year from what is live now</span></div>'+(r.notShipped?'<div><b class="r">'+D.money(r.notShipped)+'</b><span>a year in wins never shipped</span></div>':'');
+ const mx=Math.max(r.naive.dollars,r.high.dollars,r.low.dollars,1),bar=(l,v,c,sub)=>'<div>'+esc(l)+(sub?'<div class="small">'+esc(sub)+'</div>':'')+'</div><div class="row"><div class="b '+c+'" style="width:'+(v/mx*100).toFixed(1)+'%"></div><span class="v">'+D.money(v)+'</span></div>';
+ $('bars-s').textContent='Revenue over '+r.period.label+': '+D.money(r.revenue)+'.';
+ $('bars').innerHTML=bar('Sum of reported lifts',r.naive.dollars,'na',D.pc(r.naive.pct)+' across '+r.counts.winners+' winners')+bar('High end',r.high.dollars,'hi','every shipped win at its reported size')+bar('Low end',r.low.dollars,'lo',D.share(r.low.pct)+' of revenue, the cautious count');
+ $('ledger').innerHTML='<thead><tr><th>Test</th><th class="n">Lift</th><th class="n">95% range</th><th class="n">Reach</th><th class="n">Live days</th><th>Counts as</th><th class="n">Low end</th><th class="n">High end</th></tr></thead><tbody>'+r.rows.map(x=>'<tr><td><b>'+esc(x.id)+'</b> '+esc(x.name)+'<span class="why">'+esc(x.why)+'</span></td><td class="n">'+D.pc(x.lift)+'</td><td class="n">'+D.pc(x.low)+' to '+D.pc(x.high)+'</td><td class="n">'+(x.reach==null?'?':Math.round(x.reach*100)+'%')+'</td><td class="n">'+x.liveDays+'</td><td><span class="st '+STC(x.status)+'">'+esc(x.status)+'</span></td><td class="n">'+(x.lowAdded?D.money(x.lowAdded):'')+'</td><td class="n">'+(x.highAdded?D.money(x.highAdded):'')+'</td></tr>').join('')+'</tbody>';
+ $('summary').textContent=r.summary;$('snote').textContent=r.summaryNote||'';
+ const nx=[];if(r.target)nx.push('<li class="'+(r.target.met?'ok':'hot')+'"><span class="k">90 days</span>At least '+D.money(r.target.last90)+' added in the last 90 days against the '+D.money(r.target.target)+' target'+(r.target.met?', met at the low end.':', short by '+D.money(r.target.gap)+' at the low end.')+'</li>');
+ if(r.holdback)nx.push('<li><span class="k">check</span>'+esc(r.holdback.text)+'</li>');r.flags.filter(f=>f.kind==='not shipped').forEach(f=>nx.push('<li class="hot"><span class="k">ship</span>'+esc(f.text)+'</li>'));
+ $('hb-s').textContent='Only a test shows whether the win the year leans on is still earning.';$('next').innerHTML=nx.join('')||'<li>Nothing yet.</li>';
+ $('flags').innerHTML=r.flags.filter(f=>f.kind!=='not shipped').map(f=>'<li class="'+(/no clear|profit/.test(f.kind)?'hot':'')+'"><span class="k">'+esc(f.kind)+'</span>'+esc(f.text)+'</li>').join('')||'<li class="ok">No flags.</li>';
+ $('groups').innerHTML=r.groups.filter(g=>g.test_ids.length>1).map(g=>'<li class="ok"><b>'+esc(g.lever)+'</b>: '+esc(g.test_ids.join(', '))+(g.why?'<span class="small"> '+esc(g.why)+'</span>':'')+'</li>').join('')+(r.rejected.length?'<li class="hot">Rejected: '+esc(r.rejected.join(' '))+'</li>':'')||'<li>Every test stands alone.</li>';
+ $('qs').innerHTML=r.questions.map(q=>'<li>'+esc(q.question)+'</li>').join('')||'<li class="small">None.</li>';
+ $('mode').textContent=mode||modeText(r)}
+const save=(name,text,type)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+const copy=(t,b)=>{navigator.clipboard.writeText(t).then(()=>{const o=b.textContent;b.textContent='Copied';setTimeout(()=>b.textContent=o,1200)})};
+$('dlcsv').onclick=()=>save('program-ledger.csv',R.csv,'text/csv');$('cpsum').onclick=e=>copy(R.summary,e.target);
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{$('tests').value=rd.result;$('merchant').value='';msg('');const r=local();if(r)paint(r)};rd.readAsText(f)};
+function sample(){$('tests').value=S.TESTS;$('rev').value=S.REVENUE;$('merchant').value=S.MERCHANT;$('target').value=S.TARGET}
+$('reset').onclick=()=>{sample();msg('');$('steps').innerHTML='';const r=local();if(r)paint(r)};
+async function ping(){if(!api&&location.protocol==='file:')return;try{const r=await fetch(api+'/api/agent');info=r.ok?await r.json():null}catch(e){info=null}
+ $('code').style.display=info&&info.enabled&&info.needsCode?'block':'none';$('run').textContent=info&&info.enabled?'Build with the agent':'Build the ledger';if(info&&info.enabled)$('mode').textContent='Agent ready: '+info.provider+' / '+info.model+'.'}
+$('conbtn').onclick=()=>{api=$('apiurl').value.trim().replace(/\/$/,'');ping()};
+$('run').onclick=async()=>{msg('');const r0=local();if(!r0)return;if(!(info&&info.enabled)){paint(r0);return}
+ const b=$('run');b.disabled=true;$('steps').innerHTML='<li>The agent is reading the tests</li>';
+ try{const res=await fetch(api+'/api/agent',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign(body(),{code:$('code').value}))});const j=await res.json();
+  if(!res.ok){msg(j.error||('The server answered '+res.status));$('steps').innerHTML='';return}
+  if(j.error)msg('The agent failed ('+j.error+'), so this is the result without it.');
+  $('steps').innerHTML=(j.trace||[]).map(t=>'<li>'+esc(t.note)+'</li>').join('');paint(j.result,modeText(j.result,j.model))}
+ catch(e){msg('Could not reach the backend: '+e.message);$('steps').innerHTML=''}finally{b.disabled=false}};
+sample();paint(local());ping();
+</script></div></body></html>
